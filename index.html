@@ -29,26 +29,33 @@
 
   <dl class="stats" id="stats">
     <div><dt>浮いたお金</dt><dd id="saved"></dd></div>
-    <div><dt>吸わなかった本数</dt><dd id="avoided"></dd></div>
+    <div><dt>吸わなかった紙タバコ</dt><dd id="avoided"></dd></div>
     <div><dt>越えた波</dt><dd id="beaten"></dd></div>
   </dl>
 
   <section id="bodySection">
     <h2>からだの変化</h2>
     <ol id="milestones"></ol>
-    <p class="hint">WHOが示す一般的な目安です。最後の1本からの時間で数えています。</p>
+    <p class="hint">WHOが示す一般的な目安です。最後の1本からの時間で数えています。加熱式・電子タバコを使った時も、そこから数え直します。</p>
+  </section>
+
+  <section id="vapeSection">
+    <h2>加熱式・電子タバコ</h2>
+    <p id="vapeSince"></p>
+    <ul id="vapeDays" class="bars"></ul>
+    <p class="hint">加熱式タバコにもニコチンが含まれます。紙タバコをやめられたら、次はこの回数を少しずつ減らしていきましょう。</p>
   </section>
 
   <section>
     <h2>吸いたくなる場面</h2>
     <p id="noTriggers" class="hint">記録がたまると、どんな時に吸いたくなりやすいかが見えてきます。</p>
-    <ul id="triggers"></ul>
+    <ul id="triggers" class="bars"></ul>
   </section>
 
   <section>
     <h2>記録</h2>
     <ul id="logs"></ul>
-    <button class="secondary" id="openSmoke">吸ってしまった</button>
+    <div class="row"><button class="secondary" id="openSmoke">紙タバコを吸った</button><button class="secondary" id="openVape">電子タバコにした</button></div>
   </section>
 
   <section>
@@ -67,7 +74,8 @@
     <div class="actions">
       <button class="primary" id="beat">おさまった</button>
       <button class="secondary" id="share">友だちに連絡する</button>
-      <div class="row"><button class="text" id="gaveIn">吸ってしまった</button><button class="text" id="cancelUrge">やめる</button></div>
+      <div class="row"><button class="secondary" id="gaveIn">紙タバコを吸った</button><button class="secondary" id="vapeInstead">電子タバコにした</button></div>
+      <button class="text" id="cancelUrge">記録せずに閉じる</button>
     </div>
   </div>
 </dialog>
@@ -76,7 +84,7 @@
   <form id="recordForm">
     <h2 id="recordTitle"></h2>
     <p id="recordText"></p>
-    <label id="countField">吸った本数<input name="count" type="number" inputmode="numeric" min="1" max="200" value="1" required></label>
+    <label id="countField"><span id="countLabel"></span><input name="count" type="number" inputmode="numeric" min="1" max="200" value="1" required></label>
     <fieldset><legend>どんな場面でしたか（なくても大丈夫）</legend><div class="chips" id="chips"></div></fieldset>
     <button class="primary">記録する</button>
     <button type="button" class="text" id="closeRecord">記録しない</button>
@@ -87,13 +95,15 @@
   <form id="settingsForm">
     <h2 id="settingsTitle"></h2>
     <p id="settingsText">吸いたい気持ちは、波のように来て引いていきます。やりすごすための道具です。</p>
-    <label>禁煙を始める日時<input name="quitAt" type="datetime-local" required></label>
+    <label>紙タバコをやめる日時<input name="quitAt" type="datetime-local" required></label>
     <p class="hint">これから始めるなら、先の日時でも大丈夫です。</p>
-    <label>1日に吸っていた本数<input name="perDay" type="number" inputmode="numeric" min="1" max="200" required></label>
+    <label>1日に吸っていた紙タバコの本数<input name="perDay" type="number" inputmode="numeric" min="1" max="200" required></label>
     <div class="row">
       <label>1箱の値段（円）<input name="packPrice" type="number" inputmode="numeric" min="1" max="100000" required></label>
       <label>1箱の本数<input name="packSize" type="number" inputmode="numeric" min="1" max="100" required></label>
     </div>
+    <label>加熱式・電子タバコ1回の値段（円）<input name="vapePrice" type="number" inputmode="numeric" min="0" max="10000" required></label>
+    <p class="hint">浮いたお金から差し引きます。加熱式なら1本分の値段が目安です。使わなければ、そのままで大丈夫です。</p>
     <label>やめたい理由（任意）<input name="reason" maxlength="100" placeholder="例：子どもと走れるように"></label>
     <button class="primary" id="saveSettings"></button>
     <button type="button" class="text" id="closeSettings">閉じる</button>
