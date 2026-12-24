@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>なみまち</title>
+<meta name="description" content="吸いたい波をやりすごす禁煙アプリ">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#eef4f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c2329" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home" hidden>
+  <header><h1>なみまち</h1><button class="text" id="openSettings">設定</button></header>
+
+  <section class="hero" aria-labelledby="heroLabel">
+    <p id="heroLabel"></p>
+    <p class="clock" id="clock"></p>
+    <p id="heroSub"></p>
+    <p id="reason" class="reason"></p>
+  </section>
+
+  <button class="primary big" id="startUrge">吸いたい</button>
+  <p class="hint">押すと5分のタイマーが始まります。波が引くまで、一緒に待ちましょう。</p>
+
+  <dl class="stats" id="stats">
+    <div><dt>浮いたお金</dt><dd id="saved"></dd></div>
+    <div><dt>吸わなかった本数</dt><dd id="avoided"></dd></div>
+    <div><dt>越えた波</dt><dd id="beaten"></dd></div>
+  </dl>
+
+  <section id="bodySection">
+    <h2>からだの変化</h2>
+    <ol id="milestones"></ol>
+    <p class="hint">WHOが示す一般的な目安です。最後の1本からの時間で数えています。</p>
+  </section>
+
+  <section>
+    <h2>吸いたくなる場面</h2>
+    <p id="noTriggers" class="hint">記録がたまると、どんな時に吸いたくなりやすいかが見えてきます。</p>
+    <ul id="triggers"></ul>
+  </section>
+
+  <section>
+    <h2>記録</h2>
+    <ul id="logs"></ul>
+    <button class="secondary" id="openSmoke">吸ってしまった</button>
+  </section>
+
+  <section>
+    <h2>ひとりでつらい時は</h2>
+    <p>つらさはニコチン切れの症状で、意志の弱さではありません。禁煙外来では、症状をやわらげる薬を相談できます。条件を満たせば保険も使えます。</p>
+  </section>
+</main>
+
+<dialog id="urge" class="full" aria-labelledby="urgeTitle">
+  <canvas id="wave" aria-hidden="true"></canvas>
+  <div class="urgeBody">
+    <h2 id="urgeTitle">波が引くまで、あと</h2>
+    <p class="timer" id="timer" role="timer"></p>
+    <p id="tip" class="tip" aria-live="polite"></p>
+    <p id="urgeReason" class="reason"></p>
+    <div class="actions">
+      <button class="primary" id="beat">おさまった</button>
+      <button class="secondary" id="share">友だちに連絡する</button>
+      <div class="row"><button class="text" id="gaveIn">吸ってしまった</button><button class="text" id="cancelUrge">やめる</button></div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="record" aria-labelledby="recordTitle">
+  <form id="recordForm">
+    <h2 id="recordTitle"></h2>
+    <p id="recordText"></p>
+    <label id="countField">吸った本数<input name="count" type="number" inputmode="numeric" min="1" max="200" value="1" required></label>
+    <fieldset><legend>どんな場面でしたか（なくても大丈夫）</legend><div class="chips" id="chips"></div></fieldset>
+    <button class="primary">記録する</button>
+    <button type="button" class="text" id="closeRecord">記録しない</button>
+  </form>
+</dialog>
+
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <form id="settingsForm">
+    <h2 id="settingsTitle"></h2>
+    <p id="settingsText">吸いたい気持ちは、波のように来て引いていきます。やりすごすための道具です。</p>
+    <label>禁煙を始める日時<input name="quitAt" type="datetime-local" required></label>
+    <p class="hint">これから始めるなら、先の日時でも大丈夫です。</p>
+    <label>1日に吸っていた本数<input name="perDay" type="number" inputmode="numeric" min="1" max="200" required></label>
+    <div class="row">
+      <label>1箱の値段（円）<input name="packPrice" type="number" inputmode="numeric" min="1" max="100000" required></label>
+      <label>1箱の本数<input name="packSize" type="number" inputmode="numeric" min="1" max="100" required></label>
+    </div>
+    <label>やめたい理由（任意）<input name="reason" maxlength="100" placeholder="例：子どもと走れるように"></label>
+    <button class="primary" id="saveSettings"></button>
+    <button type="button" class="text" id="closeSettings">閉じる</button>
+    <div id="dataTools">
+      <h3>データ</h3>
+      <p class="hint">記録はこの端末の中だけにあります。機種変更の前に、バックアップを保存してください。</p>
+      <div class="row"><button type="button" class="secondary" id="exportData">バックアップを保存</button><button type="button" class="secondary" id="importData">バックアップから戻す</button></div>
+      <button type="button" class="text" id="wipe">すべて消す</button>
+    </div>
+    <input type="file" id="importFile" accept="application/json,.json" hidden aria-label="バックアップファイル">
+  </form>
+</dialog>
+<p id="toast" role="status" popover="manual"></p>
+<noscript>JavaScriptを有効にしてください。</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
