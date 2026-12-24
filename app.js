@@ -1,4 +1,4 @@
-import { stats, triggerCounts, splitTime, waveHeight, parseState, TRIGGERS, MILESTONES, URGE_MS } from './logic.js';
+import { stats, vapeDays, DEFAULT_VAPE_PRICE, triggerCounts, splitTime, waveHeight, parseState, TRIGGERS, MILESTONES, URGE_MS } from './logic.js';
 
 const KEY = 'namimachi-v1';
 const $ = (id) => document.getElementById(id);
@@ -45,23 +45,35 @@ function setClock(ms) {
 function renderNumbers() {
   if (!state) return;
   const s = stats(state, Date.now());
-  $('heroLabel').textContent = !s.started ? '禁煙スタートまで' : s.smoked ? '最後の1本から' : '吸わずにいる時間';
+  $('heroLabel').textContent = !s.started ? '紙タバコをやめるまで' : s.smoked ? '最後の紙タバコから' : '紙タバコを吸わずにいる時間';
   setClock(s.started ? s.sinceMs : s.untilMs);
-  $('heroSub').textContent = !s.started ? '始まる前でも、「吸いたい」で練習できます。' : s.smoked ? `${s.totalDays}日のうち、${s.freeDays}日は吸いませんでした。` : `今日で${s.totalDays}日目です。`;
+  $('heroSub').textContent = !s.started ? '始まる前でも、「吸いたい」で練習できます。' : s.smoked ? `${s.totalDays}日のうち、${s.freeDays}日は紙タバコを吸いませんでした。` : `今日で${s.totalDays}日目です。`;
   $('saved').textContent = `${s.saved.toLocaleString('ja-JP')}円`;
   $('avoided').textContent = `${s.avoided.toLocaleString('ja-JP')}本`;
   $('beaten').textContent = `${s.urgesBeaten}回`;
   $('bodySection').hidden = !s.started;
-  const next = MILESTONES.findIndex((m) => s.sinceMs < m.ms);
+  const next = MILESTONES.findIndex((m) => s.cleanMs < m.ms);
   $('milestones').replaceChildren(...MILESTONES.map((m, i) => {
     const li = el('li');
     li.append(el('b', m.when), el('span', m.text));
-    if (s.sinceMs >= m.ms) li.className = 'done';
+    if (s.cleanMs >= m.ms) li.className = 'done';
     if (i === next) {
-      const p = el('progress'); p.max = m.ms; p.value = s.sinceMs; p.setAttribute('aria-label', `${m.when}までの進み具合`); li.append(p);
+      const p = el('progress'); p.max = m.ms; p.value = s.cleanMs; p.setAttribute('aria-label', `${m.when}までの進み具合`); li.append(p);
     }
     return li;
   }));
+  $('vapeSection').hidden = !state.logs.some((l) => l.type === 'vape');
+  const v = splitTime(s.sinceVapeMs ?? 0);
+  $('vapeSince').textContent = s.sinceVapeMs == null ? '' : `最後に使ってから ${v.d ? `${v.d}日` : ''}${v.d || v.h ? `${v.h}時間` : ''}${v.m}分`;
+  const days = vapeDays(state.logs, Date.now()), most = Math.max(1, ...days.map((d) => d.n));
+  $('vapeDays').replaceChildren(...days.map((d, i) => bar(i ? new Date(d.t).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric', weekday: 'short' }) : '今日', d.n, most)));
+}
+
+function bar(name, n, max) {
+  const li = el('li'), p = el('progress');
+  p.max = max; p.value = n; p.setAttribute('aria-hidden', 'true');
+  li.append(el('span', name), p, el('span', `${n}回`));
+  return li;
 }
 
 function render() {
@@ -71,15 +83,10 @@ function render() {
   renderNumbers();
   const counts = triggerCounts(state.logs);
   $('noTriggers').hidden = counts.length > 0;
-  $('triggers').replaceChildren(...counts.map(({ name, n }) => {
-    const li = el('li'), p = el('progress');
-    p.max = counts[0].n; p.value = n; p.setAttribute('aria-hidden', 'true');
-    li.append(el('span', name), p, el('span', `${n}回`));
-    return li;
-  }));
+  $('triggers').replaceChildren(...counts.map(({ name, n }) => bar(name, n, counts[0].n)));
   const recent = [...state.logs].sort((a, b) => b.t - a.t).slice(0, 10);
   $('logs').replaceChildren(...recent.map((log) => {
-    const li = el('li'), d = el('div', log.type === 'urge' ? '波を越えた' : `${log.count}本吸った`), del = el('button', '消す', 'text');
+    const li = el('li'), d = el('div', { urge: '波を越えた', smoke: `紙タバコを${log.count}本`, vape: `加熱式・電子タバコを${log.count}回` }[log.type]), del = el('button', '消す', 'text');
     const when = new Date(log.t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     d.append(el('small', log.trigger ? `${when}　${log.trigger}` : when));
     del.setAttribute('aria-label', `${when}の記録を消す`);
@@ -134,8 +141,13 @@ function drawWave(p, t) {
 function openRecord(type) {
   recordType = type;
   $('recordForm').reset();
-  $('recordTitle').textContent = type === 'urge' ? '波をひとつ越えました' : 'また、ここから';
-  $('recordText').textContent = type === 'urge' ? '場面を残しておくと、次の波に備えられます。' : 'これまでの日数やお金は消えません。正直に記録できたことも前進です。';
+  $('recordTitle').textContent = { urge: '波をひとつ越えました', smoke: 'また、ここから', vape: '加熱式・電子タバコの記録' }[type];
+  $('countLabel').textContent = type === 'vape' ? '使った回数（加熱式は1本で1回）' : '吸った本数';
+  $('recordText').textContent = {
+    urge: '場面を残しておくと、次の波に備えられます。',
+    smoke: 'これまでの日数やお金は消えません。正直に記録できたことも前進です。',
+    vape: '紙タバコを吸わずにいる時間は、そのまま続きます。',
+  }[type];
   $('countField').hidden = type === 'urge';
   $('record').showModal();
 }
@@ -148,14 +160,16 @@ $('chips').append(...TRIGGERS.map((name) => {
 $('recordForm').onsubmit = (e) => {
   e.preventDefault();
   const f = new FormData(e.target);
-  state.logs.push({ t: Date.now(), type: recordType, trigger: f.get('trigger'), ...(recordType === 'smoke' && { count: Number(f.get('count')) }) });
+  state.logs.push({ t: Date.now(), type: recordType, trigger: f.get('trigger'), ...(recordType !== 'urge' && { count: Number(f.get('count')) }) });
   save(); $('record').close(); toast('記録しました');
 };
 $('closeRecord').onclick = () => $('record').close();
 $('openSmoke').onclick = () => openRecord('smoke');
+$('openVape').onclick = () => openRecord('vape');
 $('startUrge').onclick = openUrge;
 $('beat').onclick = () => { closeUrge(); openRecord('urge'); };
 $('gaveIn').onclick = () => { closeUrge(); openRecord('smoke'); };
+$('vapeInstead').onclick = () => { closeUrge(); openRecord('vape'); };
 $('cancelUrge').onclick = closeUrge;
 $('urge').oncancel = (e) => { e.preventDefault(); closeUrge(); };
 $('share').onclick = async () => {
@@ -169,8 +183,8 @@ $('share').onclick = async () => {
 // --- 設定とデータ ---
 const localInput = (t) => { const d = new Date(t); return new Date(t - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); };
 function openSettings() {
-  const f = $('settingsForm').elements, c = state?.cfg ?? { quitAt: Date.now(), perDay: 20, packPrice: 600, packSize: 20, reason: '' };
-  for (const k of ['perDay', 'packPrice', 'packSize', 'reason']) f[k].value = c[k];
+  const f = $('settingsForm').elements, c = state?.cfg ?? { quitAt: Date.now(), perDay: 20, packPrice: 600, packSize: 20, vapePrice: DEFAULT_VAPE_PRICE, reason: '' };
+  for (const k of ['perDay', 'packPrice', 'packSize', 'vapePrice', 'reason']) f[k].value = c[k];
   f.quitAt.value = localInput(c.quitAt);
   $('settingsTitle').textContent = state ? '設定' : 'なみまちへようこそ';
   $('settingsText').hidden = !!state;
@@ -181,7 +195,7 @@ function openSettings() {
 $('settingsForm').onsubmit = (e) => {
   e.preventDefault();
   const f = e.target.elements, first = !state;
-  const cfg = { quitAt: new Date(f.quitAt.value).getTime(), perDay: +f.perDay.value, packPrice: +f.packPrice.value, packSize: +f.packSize.value, reason: f.reason.value.trim() };
+  const cfg = { quitAt: new Date(f.quitAt.value).getTime(), perDay: +f.perDay.value, packPrice: +f.packPrice.value, packSize: +f.packSize.value, vapePrice: +f.vapePrice.value, reason: f.reason.value.trim() };
   state = { logs: [], urgeStart: null, ...state, cfg };
   $('settings').close(); save();
   if (first) navigator.storage?.persist?.().catch(() => {});

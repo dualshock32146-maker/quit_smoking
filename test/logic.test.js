@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stats, triggerCounts, splitTime, waveHeight, parseState, DAY, HOUR } from '../logic.js';
+import { vapeDays, stats, triggerCounts, splitTime, waveHeight, parseState, DAY, HOUR } from '../logic.js';
 
 const quitAt = new Date(2026, 0, 1, 9).getTime();
-const cfg = { quitAt, perDay: 20, packPrice: 600, packSize: 20, reason: '' };
+const cfg = { quitAt, perDay: 20, packPrice: 600, packSize: 20, vapePrice: 30, reason: '' };
 const smoke = (t, count = 1) => ({ t, type: 'smoke', count, trigger: 'お酒' });
 
 test('10日吸わなければ200本・6000円', () => {
@@ -32,4 +32,21 @@ test('波は山を越えて引く', () => {
 test('壊れたデータは受け付けない', () => {
   for (const x of ['{', 'null', '{}', JSON.stringify({ cfg: { ...cfg, packSize: 0 }, logs: [] }), JSON.stringify({ cfg, logs: [{ t: 1, type: 'x' }] })]) assert.equal(parseState(x), null);
   assert.deepEqual(parseState(JSON.stringify({ cfg, logs: [smoke(quitAt)] })).logs, [smoke(quitAt)]);
+});
+
+const vape = (t, count = 1) => ({ t, type: 'vape', count, trigger: '食後' });
+test('電子タバコでは紙の記録は戻らず、費用とからだの時間に反映', () => {
+  const s = stats({ cfg, logs: [vape(quitAt + 5 * DAY, 10)] }, quitAt + 10 * DAY);
+  assert.deepEqual([s.sinceMs, s.cleanMs, s.sinceVapeMs], [10 * DAY, 5 * DAY, 5 * DAY]);
+  assert.deepEqual([s.avoided, s.freeDays, s.vaped, s.saved], [200, 11, 10, 5700]);
+});
+test('日ごとの電子タバコ回数', () => {
+  const now = quitAt + 3 * DAY;
+  assert.deepEqual(vapeDays([vape(now, 2), vape(now), vape(now - DAY), smoke(now, 9)], now, 3).map((d) => d.n), [3, 1, 0]);
+});
+test('以前のデータも読み込め、電子タバコの記録も保てる', () => {
+  const { vapePrice, ...old } = cfg;
+  const s = parseState(JSON.stringify({ cfg: old, logs: [smoke(quitAt), vape(quitAt)] }));
+  assert.equal(s.cfg.vapePrice, 30);
+  assert.deepEqual(s.logs, [smoke(quitAt), vape(quitAt)]);
 });
