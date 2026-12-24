@@ -1,4 +1,5 @@
 import { stats, vapeDays, DEFAULT_VAPE_PRICE, triggerCounts, splitTime, waveHeight, parseState, TRIGGERS, MILESTONES, URGE_MS } from './logic.js';
+import { SIZE, KINDS, newBoard, pop } from './game.js';
 
 const KEY = 'namimachi-v1';
 const $ = (id) => document.getElementById(id);
@@ -105,7 +106,7 @@ function openUrge() {
   if (!$('urge').open) $('urge').showModal();
   if (!running) { running = true; requestAnimationFrame(tick); }
 }
-function closeUrge() { state.urgeStart = null; save(); $('urge').close(); }
+function closeUrge() { setPlaying(false); state.urgeStart = null; save(); $('urge').close(); }
 function tick(ts) {
   if (!$('urge').open) { running = false; return; }
   const p = Math.min(1, Math.max(0, (Date.now() - state.urgeStart) / URGE_MS));
@@ -136,6 +137,53 @@ function drawWave(p, t) {
     g.lineTo(w + 8, h); g.fill();
   }
 }
+
+// --- かたち集め（気をまぎらわすゲーム。結果は保存しない） ---
+const SHAPES = [
+  'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z',
+  'M12 1.5l3.2 6.9 7.5.9-5.6 5.1 1.5 7.4-6.6-3.7-6.6 3.7 1.5-7.4L1.3 9.3l7.5-.9z',
+  'M12 1.5C15 7 20 10.5 20 15a8 7.5 0 0 1-16 0C4 10.5 9 7 12 1.5z',
+  'M12 1l9.5 11L12 23 2.5 12z',
+];
+let board = null, collected = 0;
+function paintBoard() {
+  [...$('board').children].forEach((b, i) => {
+    const k = board[i], path = b.querySelector('path');
+    path.setAttribute('d', SHAPES[k]); path.setAttribute('class', `k${k}`);
+    b.setAttribute('aria-label', `${Math.floor(i / SIZE) + 1}段目 ${(i % SIZE) + 1}列目 ${KINDS[k]}`);
+  });
+  $('gameCount').textContent = `${collected}個`;
+}
+function tapPiece(i) {
+  const b = $('board').children[i], r = pop(board, i);
+  if (!r) {
+    if (!still.matches) b.animate({ transform: ['none', 'translateX(-4px)', 'translateX(4px)', 'none'] }, 180);
+    return;
+  }
+  board = r.board; collected += r.count;
+  paintBoard();
+  if (still.matches) return;
+  const step = b.offsetHeight + 4;
+  r.falls.forEach((n, k) => {
+    if (n) $('board').children[k].animate({ transform: [`translateY(${-n * step}px)`, 'none'] }, { duration: 160 + n * 45, easing: 'cubic-bezier(.3,0,.4,1)' });
+  });
+}
+$('board').append(...Array.from({ length: SIZE * SIZE }, (_, i) => {
+  const b = el('button'), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  b.type = 'button';
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+  svg.append(document.createElementNS('http://www.w3.org/2000/svg', 'path'));
+  b.append(svg); b.onclick = () => tapPiece(i);
+  return b;
+}));
+function setPlaying(on) {
+  $('urge').classList.toggle('playing', on);
+  $('game').hidden = $('endGame').hidden = !on;
+  if (on) { board = newBoard(); collected = 0; paintBoard(); }
+  $('urge').scrollTop = 0;
+}
+$('playGame').onclick = () => { setPlaying(true); $('board').firstChild.focus({ preventScroll: true }); };
+$('endGame').onclick = () => { setPlaying(false); $('playGame').focus({ preventScroll: true }); };
 
 // --- 記録 ---
 function openRecord(type) {

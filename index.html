@@ -67,12 +67,19 @@
 <dialog id="urge" class="full" aria-labelledby="urgeTitle">
   <canvas id="wave" aria-hidden="true"></canvas>
   <div class="urgeBody">
-    <h2 id="urgeTitle">波が引くまで、あと</h2>
-    <p class="timer" id="timer" role="timer"></p>
+    <div class="urgeHead"><h2 id="urgeTitle">波が引くまで、あと</h2>
+    <p class="timer" id="timer" role="timer"></p></div>
     <p id="tip" class="tip" aria-live="polite"></p>
     <p id="urgeReason" class="reason"></p>
+    <section id="game" aria-labelledby="gameTitle" hidden>
+      <div class="gameHead"><h3 id="gameTitle">かたち集め</h3><p id="gameCount" role="status"></p></div>
+      <div id="board"></div>
+      <p class="hint">2つ以上つながった形を押して集めます。失敗はありません。</p>
+    </section>
     <div class="actions">
+      <button class="play" id="playGame">ゲームで気をまぎらわす</button>
       <button class="primary" id="beat">おさまった</button>
+      <button class="secondary" id="endGame" hidden>ゲームを終える</button>
       <button class="secondary" id="share">友だちに連絡する</button>
       <div class="row"><button class="secondary" id="gaveIn">紙タバコを吸った</button><button class="secondary" id="vapeInstead">電子タバコにした</button></div>
       <button class="text" id="cancelUrge">記録せずに閉じる</button>
